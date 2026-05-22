@@ -36,12 +36,15 @@ db.serialize(() => {
     created_at    TEXT    NOT NULL
   )`);
 
-  // Contraseña por defecto: "galeria123"  — cámbiala en Ajustes
-  const defaultHash = bcrypt.hashSync('galeria123', 10);
-  db.run(
-    `INSERT OR IGNORE INTO settings (key, value) VALUES ('password_hash', ?)`,
-    [defaultHash]
-  );
+  // FIX #5: usar bcrypt.hash async para no bloquear el event loop
+  db.get('SELECT value FROM settings WHERE key = "password_hash"', (err, row) => {
+    if (!row) {
+      bcrypt.hash('galeria123', 10, (hashErr, hash) => {
+        if (hashErr) { console.error('Error generando hash inicial:', hashErr); return; }
+        db.run(`INSERT OR IGNORE INTO settings (key, value) VALUES ('password_hash', ?)`, [hash]);
+      });
+    }
+  });
 });
 
 module.exports = db;
